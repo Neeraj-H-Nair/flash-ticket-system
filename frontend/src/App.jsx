@@ -2,31 +2,57 @@ import { useEffect, useState } from 'react';
 
 function App() {
   const [events, setEvents] = useState([]);
+  const [bookings, setBookings] = useState([]);
   const [userName, setUserName] = useState('');
   const [userEmail, setUserEmail] = useState('');
+  const [newEventName, setNewEventName] = useState('');
+  const [newEventTickets, setNewEventTickets] = useState(10);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const fetchEvents = () => {
-    fetch('http://localhost:5000/api/events')
-      .then(res => res.json())
-      .then(data => {
-        setEvents(data);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error('Error fetching events:', err);
-        setLoading(false);
-      });
+  const fetchData = async () => {
+    try {
+      const [eventsRes, bookingsRes] = await Promise.all([
+        fetch('http://localhost:5000/api/events'),
+        fetch('http://localhost:5000/api/bookings')
+      ]);
+      setEvents(await eventsRes.json());
+      setBookings(await bookingsRes.json());
+    } catch (err) {
+      console.error('Error fetching data:', err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
-    fetchEvents();
+    fetchData();
   }, []);
+
+  const handleCreateEvent = async (e) => {
+    e.preventDefault();
+    if (!newEventName.trim() || newEventTickets <= 0) return;
+
+    try {
+      const res = await fetch('http://localhost:5000/api/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newEventName, totalTickets: Number(newEventTickets) })
+      });
+      if (res.ok) {
+        setNewEventName('');
+        setNewEventTickets(10);
+        setMessage('✅ New flash sale event created!');
+        fetchData();
+      }
+    } catch (err) {
+      setMessage('❌ Failed to create event.');
+    }
+  };
 
   const handleBook = async (eventId) => {
     if (!userName.trim() || !userEmail.trim()) {
-      setMessage('Please enter both your name and email first.');
+      setMessage('⚠️ Please enter both your name and email first.');
       return;
     }
 
@@ -43,7 +69,7 @@ function App() {
         setMessage(`❌ ${data.message}`);
       } else {
         setMessage(`✅ ${data.message} Receipt saved for ${userName}.`);
-        fetchEvents(); // Refresh ticket count immediately
+        fetchData();
       }
     } catch (err) {
       setMessage('❌ Server error while booking.');
@@ -51,56 +77,77 @@ function App() {
   };
 
   return (
-    <div style={{ maxWidth: '600px', margin: '40px auto', fontFamily: 'sans-serif', padding: '0 20px' }}>
+    <div style={{ maxWidth: '800px', margin: '30px auto', fontFamily: 'sans-serif', padding: '0 20px' }}>
       <h1>🎟️ Flash Ticket System</h1>
 
-      <div style={{ background: '#f8f9fa', padding: '16px', borderRadius: '8px', marginBottom: '20px' }}>
-        <h3 style={{ marginTop: 0 }}>Buyer Details</h3>
-        <input
-          type="text"
-          placeholder="Your Name"
-          value={userName}
-          onChange={e => setUserName(e.target.value)}
-          style={{ width: '100%', padding: '8px', marginBottom: '10px', boxSizing: 'border-box' }}
-        />
-        <input
-          type="email"
-          placeholder="Your Email"
-          value={userEmail}
-          onChange={e => setUserEmail(e.target.value)}
-          style={{ width: '100%', padding: '8px', boxSizing: 'border-box' }}
-        />
-      </div>
-
       {message && (
-        <p style={{ padding: '10px', background: '#eef', borderRadius: '6px', fontWeight: 'bold' }}>
+        <div style={{ padding: '12px', background: '#eef2ff', border: '1px solid #c7d2fe', borderRadius: '8px', marginBottom: '20px', fontWeight: 'bold' }}>
           {message}
-        </p>
+        </div>
       )}
 
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
+        {/* Buyer Form */}
+        <div style={{ background: '#f8f9fa', padding: '16px', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+          <h3 style={{ marginTop: 0 }}>1. Buyer Details</h3>
+          <input
+            type="text"
+            placeholder="Your Name"
+            value={userName}
+            onChange={e => setUserName(e.target.value)}
+            style={{ width: '100%', padding: '8px', marginBottom: '10px', boxSizing: 'border-box' }}
+          />
+          <input
+            type="email"
+            placeholder="Your Email"
+            value={userEmail}
+            onChange={e => setUserEmail(e.target.value)}
+            style={{ width: '100%', padding: '8px', boxSizing: 'border-box' }}
+          />
+        </div>
+
+        {/* Create Event Form */}
+        <form onSubmit={handleCreateEvent} style={{ background: '#f8f9fa', padding: '16px', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+          <h3 style={{ marginTop: 0 }}>2. Launch New Flash Sale</h3>
+          <input
+            type="text"
+            placeholder="Event Name (e.g., IPL Final Mumbai)"
+            value={newEventName}
+            onChange={e => setNewEventName(e.target.value)}
+            style={{ width: '100%', padding: '8px', marginBottom: '10px', boxSizing: 'border-box' }}
+          />
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <input
+              type="number"
+              min="1"
+              value={newEventTickets}
+              onChange={e => setNewEventTickets(e.target.value)}
+              style={{ width: '90px', padding: '8px' }}
+            />
+            <button type="submit" style={{ flex: 1, padding: '8px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>
+              + Create Event
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <h2>Live Events</h2>
       {loading ? (
-        <p>Loading events...</p>
+        <p>Loading...</p>
       ) : (
         events.map(event => (
-          <div
-            key={event._id}
-            style={{
-              border: '1px solid #ddd',
-              borderRadius: '8px',
-              padding: '16px',
-              marginBottom: '16px',
-              boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
-            }}
-          >
-            <h2 style={{ margin: '0 0 8px 0' }}>{event.name}</h2>
-            <p style={{ margin: '4px 0 12px 0' }}>
-              <strong>Tickets Left:</strong> {event.availableTickets} / {event.totalTickets}
-            </p>
+          <div key={event._id} style={{ border: '1px solid #ddd', borderRadius: '8px', padding: '16px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <h3 style={{ margin: '0 0 6px 0' }}>{event.name}</h3>
+              <span style={{ color: '#555' }}>
+                Tickets Left: <strong>{event.availableTickets}</strong> / {event.totalTickets}
+              </span>
+            </div>
             <button
               onClick={() => handleBook(event._id)}
               disabled={event.availableTickets <= 0}
               style={{
-                padding: '10px 16px',
+                padding: '10px 18px',
                 background: event.availableTickets > 0 ? '#111' : '#999',
                 color: '#fff',
                 border: 'none',
@@ -110,6 +157,18 @@ function App() {
             >
               {event.availableTickets > 0 ? 'Book 1 Ticket' : 'Sold Out'}
             </button>
+          </div>
+        ))
+      )}
+
+      <h2 style={{ marginTop: '32px' }}>Recent Ticket Receipts ({bookings.length})</h2>
+      {bookings.length === 0 ? (
+        <p style={{ color: '#666' }}>No tickets booked yet.</p>
+      ) : (
+        bookings.map(b => (
+          <div key={b._id} style={{ padding: '10px 14px', borderBottom: '1px solid #eee', fontSize: '14px' }}>
+            <strong>{b.userName}</strong> ({b.userEmail}) booked <strong>{b.eventName}</strong> —{' '}
+            <span style={{ color: '#777' }}>{new Date(b.bookedAt).toLocaleString()}</span>
           </div>
         ))
       )}
