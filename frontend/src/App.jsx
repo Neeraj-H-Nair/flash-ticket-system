@@ -16,7 +16,8 @@ function App() {
         fetch('http://localhost:5000/api/events'),
         fetch('http://localhost:5000/api/bookings')
       ]);
-      setEvents(await eventsRes.json());
+      const eventsPayload = await eventsRes.json();
+      setEvents(eventsPayload.data || eventsPayload);
       setBookings(await bookingsRes.json());
     } catch (err) {
       console.error('Error fetching data:', err);
@@ -24,6 +25,7 @@ function App() {
       setLoading(false);
     }
   };
+
 
   useEffect(() => {
     fetchData();
